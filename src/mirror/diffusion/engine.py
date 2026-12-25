@@ -313,6 +313,8 @@ class MirrorDiffusionEngine:
                 )
                 return
             except Exception as exc:
+                if self.cfg.auto_warmstart_steps <= 0:
+                    raise
                 print(f"[mirror.diffusion] Checkpoint mismatch ({exc}); retraining prior.")
 
         if self.cfg.auto_warmstart_steps > 0:

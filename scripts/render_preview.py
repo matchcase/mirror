@@ -9,10 +9,10 @@ Renders:
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
-import time
+from tempfile import TemporaryDirectory
 
-import moderngl
 import numpy as np
 from PIL import Image
 import torch
@@ -20,17 +20,30 @@ import torch
 from mirror.config import MirrorConfig
 from mirror.diffusion import MirrorDiffusionEngine
 from mirror.geometry import CanonicalBustTemplate, export_gaussians_to_ply
-from mirror.renderer import HologramRenderer
+from mirror.renderer import HologramRenderer, create_preview_context
 
 
 def main() -> None:
-    out_dir = Path("data/exports/preview")
+    parser = argparse.ArgumentParser(description="Render synthetic visitors with a frozen MirrorFlow prior.")
+    parser.add_argument("--out", type=Path, default=Path("data/exports/preview"))
+    parser.add_argument("--gif", action="store_true", help="Also animate all four diffusion passes")
+    args = parser.parse_args()
+    with TemporaryDirectory() as memory_dir:
+        render(args.out, memory_dir, args.gif)
+
+
+def render(out_dir: Path, memory_dir: str, animate: bool) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = MirrorConfig.load("config/default.yaml")
-    # Isolate preview memory from real gallery memory
-    cfg.diffusion.memory_dir = str(out_dir / "sim_memory")
-    cfg.diffusion.online_train_steps = 12
+    # Never train on simulated visitors or write back to the installation.
+    if not Path(cfg.diffusion.checkpoint_path).is_file():
+        raise FileNotFoundError(f"Preview requires a local prior at {cfg.diffusion.checkpoint_path}")
+    cfg.diffusion.memory_dir = memory_dir
+    cfg.diffusion.auto_warmstart_steps = 0
+    cfg.diffusion.online_train_steps = 0
+    torch.manual_seed(42)
+    np.random.seed(42)
     cfg.diffusion.reverse_steps = 16
     cfg.diffusion.reverse_step_interval = 0.001
     cfg.diffusion.forward_anim_seconds = 0.01
@@ -44,16 +57,15 @@ def main() -> None:
         aura_gaussians=cfg.atlas.aura_gaussians,
     )
     engine = MirrorDiffusionEngine(tpl, cfg.diffusion, device=device)
-    engine.reset_gallery()
-
-    ctx = moderngl.create_standalone_context()
+    ctx = create_preview_context()
+    cfg.hologram.view_resolution = 640
     renderer = HologramRenderer(ctx, cfg.hologram)
 
     def render_front(atlas: torch.Tensor, yaw: float = 0.0, energy: float = 0.0, size: int = 512) -> np.ndarray:
         cfg.hologram.mode = "orbit3d"
         renderer.orbit_yaw = yaw
         renderer.orbit_pitch = 0.04
-        renderer.orbit_dist = 6.2
+        renderer.orbit_dist = 6.8
         cloud = tpl.decode_atlas(
             atlas,
             diffusion_energy=energy,
@@ -65,6 +77,8 @@ def main() -> None:
 
     evolution_panels = [render_front(engine.current_atlas, yaw=0.0, size=360)]
     mid_diffusion_panel = None
+    frames = [Image.fromarray(render_front(engine.current_atlas, size=512))] if animate else []
+    durations = [800]
 
     for i, seed in enumerate([101, 207, 319, 442], start=1):
         synth = engine.prior_gen.sample(seed=seed, device=device)
@@ -75,6 +89,10 @@ def main() -> None:
         while True:
             t_sim += 0.05
             out = session.step(now=t_sim)
+            if animate:
+                frame = render_front(out.atlas, energy=out.diffusion_energy, size=512)
+                frames.append(Image.fromarray(frame))
+                durations.append(800 if out.done else 80)
             if i == 2 and mid_diffusion_panel is None and out.phase == "reverse_flow" and out.progress > 0.45:
                 mid_diffusion_panel = render_front(out.atlas, yaw=0.25, energy=out.diffusion_energy, size=360)
             if out.done:
@@ -107,6 +125,10 @@ def main() -> None:
     evo = np.concatenate(evolution_panels, axis=1)
     evo_path = out_dir / "mirror_evolution_v0_to_v4.png"
     Image.fromarray(evo).save(evo_path)
+
+    if animate:
+        frames[0].save(out_dir / "mirror_diffusion.gif", save_all=True,
+                       append_images=frames[1:], duration=durations, loop=0)
 
     # 4. Export standard 3DGS .ply
     ply_path = out_dir / "mirror_collective_final.ply"

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import moderngl
 import numpy as np
 import torch
 
@@ -11,7 +10,7 @@ from mirror.config import HologramConfig
 from mirror.diffusion import ProceduralBustGenerator
 from mirror.geometry import CanonicalBustTemplate
 from mirror.geometry.canonical_bust import EXPR_NAMES
-from mirror.renderer import HologramRenderer, OperatorHUD
+from mirror.renderer import HologramRenderer, OperatorHUD, create_preview_context
 
 
 def test_opengl_hologram_renderer_all_modes() -> None:
@@ -21,7 +20,7 @@ def test_opengl_hologram_renderer_all_modes() -> None:
     bust = gen.sample(seed=7, device=device)
     cloud = tpl.decode_atlas(bust.atlas, diffusion_energy=0.25, include_aura=True)
 
-    ctx = moderngl.create_standalone_context()
+    ctx = create_preview_context()
     cfg = HologramConfig(view_resolution=256)
     renderer = HologramRenderer(ctx, cfg)
     try:
