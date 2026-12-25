@@ -1,0 +1,69 @@
+# MIRROR — Art Installation Configuration
+# Live optical calibration changes can be saved with Ctrl+S inside the app.
+
+atlas:
+  height: 160
+  width: 160
+  front_focus_warp: 0.42       # Concentrates angular UV density on the front face for sharp eyes/lips
+  max_displacement: 0.45       # Max 3D surface offset from canonical bust template (in bust units)
+  aura_gaussians: 2400         # Extra luminous peripheral Gaussians that swirl during diffusion
+
+cameras:
+  indices: []                  # Empty = auto-detect up to 3 physical cameras; or e.g. [0, 2, 4]
+  max_cameras: 3
+  width: 640
+  height: 480
+  fps: 30
+  # Optional approximate yaw angles (degrees) if mounted symmetrically, used only as tie-breaker
+  yaw_priors_deg: [0.0, -45.0, 45.0]
+  use_depth_anything: true     # Depth-Anything-V2-Small on CUDA for volumetric hair/neck/shoulders
+  depth_model_id: "depth-anything/Depth-Anything-V2-Small-hf"
+  demo_mode: false             # Synthetic multi-camera gallery visitor simulation
+
+diffusion:
+  latent_dim: 64
+  base_channels: 48            # Custom MirrorFlowUNet width (fits comfortably in 8GB VRAM at ~5M params)
+  checkpoint_path: "checkpoints/mirror_prior.pt"
+  memory_dir: "data/gallery_memory"
+  export_dir: "data/exports"
+  auto_warmstart_steps: 220    # Fast GPU prior warm-start on first launch (~15s on RTX 4060)
+  online_train_steps: 28       # Continual-learning gradient steps per new visitor (background worker)
+  online_lr: 0.00025
+  ema_decay: 0.96
+  max_memory_visitors: 64      # Reservoir-sampled memory bank persisted across restarts
+  # Live animated SDEdit / Rectified-Flow diffusion mutation parameters
+  diffusion_peak_noise: 0.44   # How strongly the hologram dissolves into noise during mutation
+  forward_anim_seconds: 1.1    # Duration of glowing noise dissolution phase
+  reverse_steps: 24            # Number of live reverse-diffusion denoising frames
+  reverse_step_interval: 0.09  # Seconds per live denoising step (~2.2s total morph)
+  cfg_scale: 2.0               # Classifier-Free Guidance strength toward collective+viewer identity
+  visitor_guidance: 0.42       # Spatial guidance pulling newly observed traits cleanly into the figure
+  min_identity_blend: 0.20     # Minimum SLERP shift even after 50+ gallery visitors
+
+interaction:
+  scan_hold_seconds: 1.8       # Stable face presence required before capturing & mutating
+  scan_samples: 6              # Multi-frame temporal median/average during scan lock
+  re_mutate_cooldown: 14.0     # Seconds before the same continuous viewer triggers another mutation
+  new_visitor_threshold: 0.34  # Cosine distance in identity space to recognize a new person immediately
+  mirror_pose_strength: 0.65   # How strongly the hologram mirrors the viewer's live head rotation
+  mirror_expr_strength: 0.78   # How strongly the hologram mirrors blinks, jaw, smile, brows
+  idle_breath_speed: 0.85
+  idle_sway_deg: 7.0
+
+hologram:
+  mode: "pyramid4"             # "pyramid4" | "peppers_single" | "orbit3d" | "studio"
+  fullscreen: false
+  window_width: 1080
+  window_height: 1080
+  view_resolution: 420         # Per-view render resolution (4x 420x420 inside pyramid cross)
+  mirror_horizontal: true      # Essential for Pepper's Ghost 45° glass optical reflection
+  invert_pyramid: false        # false = screen BELOW inverted pyramid; true = screen ABOVE pyramid
+  center_gap: 0.13             # Black dead-zone radius at pyramid apex (fraction of min window dim)
+  view_scale: 0.92             # Scale of each quadrant view
+  camera_distance: 6.5         # Frames full head, hair halo, neck, and shoulders cleanly in black void
+  fov_deg: 34.0
+  brightness: 1.04             # Balanced luminous exposure with filmic shoulder (never clips highlights)
+  contrast: 1.10
+  rim_glow: 0.26               # Subtle cyan-pearl holographic edge rim light
+  splat_scale_mult: 1.06       # Crisp watertight Gaussian overlap without blurring facial detail
+  show_hud: false              # Press Tab at runtime to toggle operator HUD

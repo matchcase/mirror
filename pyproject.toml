@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mirror-hologram"
+version = "0.1.0"
+description = "Interactive Gaussian splat holograms and gaze-guided text diffusion"
+authors = [{name = "Sarthak Shah"}]
+readme = "README.md"
+license = "MIT"
+keywords = ["gaussian-splatting", "gaze-tracking", "diffusion", "interactive-art"]
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26,<2.3",
+    "scipy>=1.13",
+    "opencv-python>=4.10",
+    "pillow>=10.4",
+    "mediapipe>=0.10.14",
+    "moderngl>=5.11",
+    "pygame-ce>=2.5",
+    "pyyaml>=6.0",
+    "transformers>=4.45",
+    "huggingface-hub>=0.25",
+    "safetensors>=0.4",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+mirror = "mirror.app:main"
+gaze-text = "gaze_text.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
