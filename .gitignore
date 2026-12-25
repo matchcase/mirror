@@ -5,8 +5,7 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
-data/gallery_memory/
-data/exports/
+/data/
 assets/models/
 checkpoints/
 *.ply
