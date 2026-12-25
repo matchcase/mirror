@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 import torch
 
+from mirror.assets import ASSET_URLS
 from mirror.capture import FaceObservation, MultiViewGaussianBaker
 from mirror.config import HologramConfig
 from mirror.diffusion import ProceduralBustGenerator
@@ -137,7 +139,11 @@ def test_real_mediapipe_perception_and_baker_integration() -> None:
 
     preview_path = Path("data/exports/preview/mirror_evolution_v0_to_v4.png")
     if not preview_path.exists():
-        return
+        pytest.skip("Run scripts/render_preview.py to supply the synthetic portrait")
+    for name in ("face_landmarker", "selfie_segmenter"):
+        path, _ = ASSET_URLS[name]
+        if not path.is_file() or path.stat().st_size <= 1024:
+            pytest.skip(f"Missing local MediaPipe asset: {name}")
     sheet = np.array(Image.open(preview_path))
     face_crop = sheet[:, -360:, :]
 

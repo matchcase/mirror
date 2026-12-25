@@ -99,7 +99,7 @@ def test_mdlm_gaze_attention_bias_shifts_logits_and_diffuses() -> None:
 
     S = 48
     init_ids = np.full((S,), eng.mask_id, dtype=np.int64)
-    seed_toks = eng.tokenizer.encode(" The silver ocean reflected the moonlight", add_special_tokens=False)
+    seed_toks = eng.tokenizer.encode(" A paper boat drifted past the pier", add_special_tokens=False)
     init_ids[16 : 16 + len(seed_toks)] = seed_toks
 
     gaze_zero = torch.zeros(S, device=device)
